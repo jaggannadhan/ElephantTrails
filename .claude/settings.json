@@ -36,7 +36,8 @@
       "WebFetch(domain:tnhorticulture.tn.gov.in)",
       "Bash(git -C /Users/jv/Documents/MyProjects/ElephantTrails status)",
       "Bash(git -C /Users/jv/Documents/MyProjects/ElephantTrails log --oneline -5)",
-      "Bash(git add *)"
+      "Bash(git add *)",
+      "Bash(git commit -m ' *)"
     ]
   }
 }
