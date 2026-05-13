@@ -1,0 +1,910 @@
+Elephant Trails / வேழத் தாரை — Implementation Log
+==================================================
+
+# Phase 0 — Project Setup
+
+## Completed
+- Initialized git repository (branch: main)
+- Created monorepo directory structure (apps/web, apps/api, docs)
+- Scaffolded apps/web: Next.js 15 + React 19 + TypeScript + Tailwind 3, App Router
+- Scaffolded apps/api: FastAPI on Python 3.12, with package layout per spec §9
+  (core, db, models, schemas, routes, services, auth, seed)
+- Implemented GET /health endpoint on FastAPI
+- Implemented default Next.js landing page (English + Tamil project name)
+- docker-compose.yml runs PostgreSQL 16 with PostGIS extension
+- Created .env.example covering DB, JWT, CORS, frontend API base URL
+- Created README with local dev instructions for all five steps
+- Created docs/ placeholder files (PRODUCT_VISION, ARCHITECTURE, API_CONTRACT)
+- Root .gitignore covers Node, Python, env files, OS, IDE artifacts
+
+## Files Created/Updated
+- README.md
+- Implementation.txt
+- docker-compose.yml
+- .env.example
+- .gitignore
+- apps/web/package.json
+- apps/web/tsconfig.json
+- apps/web/next.config.ts
+- apps/web/tailwind.config.ts
+- apps/web/postcss.config.mjs
+- apps/web/next-env.d.ts
+- apps/web/src/app/layout.tsx
+- apps/web/src/app/page.tsx
+- apps/web/src/app/globals.css
+- apps/api/pyproject.toml
+- apps/api/app/__init__.py
+- apps/api/app/main.py
+- apps/api/app/core/__init__.py
+- apps/api/app/db/__init__.py
+- apps/api/app/models/__init__.py
+- apps/api/app/schemas/__init__.py
+- apps/api/app/routes/__init__.py
+- apps/api/app/services/__init__.py
+- apps/api/app/auth/__init__.py
+- apps/api/app/seed/__init__.py
+- docs/PRODUCT_VISION.md
+- docs/ARCHITECTURE.md
+- docs/API_CONTRACT.md
+
+## Commands Run
+- git init -b main
+- mkdir -p apps/web/src/app apps/api/app/{core,db,models,schemas,routes,services,auth,seed} docs
+
+## Verification
+- `docker compose up -d` → Postgres container reaches healthy state on port 5432 [DONE, healthy]
+- DB content check: `docker exec elephant-trails-db psql -U elephant -d elephant_trails -c "SELECT PostGIS_Version();"` → 3.4 [DONE]
+- Dependencies installed: `pip install -e .` (apps/api), `pnpm install` (apps/web) [DONE]
+- Backend smoke (pending re-run on 8001):
+    cd apps/api && source .venv/bin/activate
+    uvicorn app.main:app --reload --port 8001
+    curl http://localhost:8001/health  -> {"status":"ok"}
+- Frontend smoke (pending re-run on 3002):
+    cd apps/web && pnpm dev
+    open http://localhost:3002  -> landing page renders
+
+## Port assignment (revised)
+- API: 8001 (default 8000 is taken by user's other FastAPI project)
+- Web: 3002 (3000 and 3001 are both taken by other Node processes)
+- DB:  5432 (no conflict)
+Updated: README.md, .env.example, apps/web/package.json (dev/start scripts).
+
+## Known Issues / Deferred
+- Alembic config (alembic.ini, alembic/env.py, versions/) deferred to Phase 1.
+  Phase 1 will run `alembic init alembic` and wire it to SQLAlchemy metadata.
+- No tests yet. Pytest dev dep is declared but unused.
+- Frontend has no auth, i18n, routing, components, or feature pages yet.
+- shadcn/ui, TanStack Query, next-intl, react-hook-form, zod will be added in Phase 3.
+- No CI, no Dockerfiles for apps (only DB is containerised).
+
+## Next Recommended Step
+Phase 1 — Backend foundation:
+  - Wire SQLAlchemy session + Settings via pydantic-settings
+  - alembic init + env.py wired to metadata
+  - Create models for users, profiles, agronomist_verifications, crops, trails,
+    trail_members, posts, post_comments, questions, answers, courses, lessons,
+    enrollments, moderation_flags
+  - Generate initial migration
+  - Implement JWT auth (register / login / me)
+  - Implement seed script (admin + demo agronomist + student + farmer + crops + trails + sample content)
+
+
+# Phase 1 — Backend Foundation
+
+## Completed
+- Settings via pydantic-settings, sourcing .env from project root, with safe defaults
+- SQLAlchemy 2 declarative Base + sessionmaker + get_db FastAPI dependency
+- All 14 MVP models defined with relationships, indexes, FK ondelete behaviour:
+    User, Profile, AgronomistVerification, Crop,
+    Trail, TrailMember, Post, PostComment,
+    Question, Answer, Course, Lesson, Enrollment, ModerationFlag
+- Cross-cutting StrEnums for UserRole, VerificationStatus, TrailType,
+  TrailMemberRole, PostContentType, TrustLabel, QuestionUrgency,
+  QuestionStatus, CourseDifficulty, CourseStatus, ModerationStatus
+- Alembic initialised, env.py wired to Base.metadata + DATABASE_URL from settings
+- env.py uses include_object filter to ignore PostGIS / Tiger geocoder tables
+  (spatial_ref_sys, place, state, county, edges, ...) so autogen never tries
+  to drop them
+- Initial migration `0b680a4332c7_initial_schema.py` created and applied:
+  14 create_table ops, 0 drops on PostGIS, fully reversible
+- JWT auth module:
+    - app/auth/security.py — bcrypt directly (passlib was incompatible with
+      bcrypt 5.x; switched to native bcrypt with explicit 72-byte truncation)
+    - app/auth/tokens.py — python-jose HS256 issue/decode
+    - app/auth/dependencies.py — HTTPBearer + get_current_user + require_admin
+- Auth endpoints with CORS:
+    POST /api/auth/register   201 + AuthResponse (token + user)
+    POST /api/auth/login      200 + AuthResponse
+    GET  /api/auth/me         200 + UserResponse (Bearer required)
+- Permissive email field (regex shape only) so `.local` demo addresses work;
+  pydantic EmailStr / email-validator both reject `.local` as mDNS reserved.
+- Seed script `app/seed/seed_data.py`, idempotent (no-op if admin exists):
+    4 demo users (admin/agronomist/student/farmer) with profiles
+    1 pre-approved AgronomistVerification (Dr. Meena Selvam)
+    11 crops (en + ta names + category)
+    7 Trails (TN-rooted: Thanjavur Paddy, Madurai Millets, Chennai Terrace, ...)
+    7 Trail memberships across 4 Trails
+    5 sample posts (mix of trust labels and content types)
+    5 sample questions (Cauvery delta paddy, Madurai millets, Coconut wilt, ...)
+    5 sample answers (3 expert, 2 verified) with question status updates
+    2 published courses + 4 lessons (paddy + terrace gardening, en+ta titles)
+
+## Files Created/Updated
+- apps/api/app/core/config.py
+- apps/api/app/core/enums.py
+- apps/api/app/db/base.py
+- apps/api/app/db/session.py
+- apps/api/app/models/_mixins.py
+- apps/api/app/models/__init__.py
+- apps/api/app/models/{user,profile,verification,crop,trail,post,question,answer,course,moderation}.py
+- apps/api/app/auth/{security,tokens,dependencies}.py
+- apps/api/app/schemas/_types.py
+- apps/api/app/schemas/auth.py
+- apps/api/app/services/auth_service.py
+- apps/api/app/routes/auth.py
+- apps/api/app/main.py (CORS + auth router)
+- apps/api/app/seed/seed_data.py
+- apps/api/alembic.ini (URL stub, real value comes from env.py)
+- apps/api/alembic/env.py
+- apps/api/alembic/versions/0b680a4332c7_initial_schema.py
+- apps/api/pyproject.toml (passlib -> bcrypt direct)
+
+## Commands Run
+- alembic init alembic
+- alembic revision --autogenerate -m "initial schema"   (twice; first attempt
+  pre-include_object had to be deleted because it tried to drop PostGIS tables)
+- alembic upgrade head
+- python -m app.seed.seed_data
+- curl smoke tests against http://localhost:8001 (auth flow + 5 negative cases)
+
+## Verification
+- `from app.main import app` imports cleanly; routes:
+    POST /api/auth/register, POST /api/auth/login, GET /api/auth/me,
+    GET /health, plus FastAPI's docs/openapi/redoc.
+- DB row counts after seed:
+    users 4, profiles 4, verifications 1, crops 11, trails 7,
+    trail_members 7, posts 5, questions 5, answers 5, courses 2, lessons 4
+- Auth happy paths:
+    register   -> 201 + access_token + user
+    login      -> 200 + access_token + user
+    me         -> 200 + UserResponse (with Bearer)
+- Auth negative paths:
+    me without token        -> 401
+    me with bad token       -> 401
+    login wrong password    -> 401
+    register duplicate email-> 409
+    register bad role       -> 422
+    register short password -> 422
+- Seed re-run prints "Seed already applied (found admin@elephanttrails.local). Skipping."
+
+## Known Issues / Deferred
+- bcrypt 5.x truncates input >72 bytes silently in our wrapper. Acceptable for
+  MVP; revisit for prod (consider SHA-256 pre-hash to support full passwords).
+- email validation is regex-only; accepts `.local` per spec but won't catch
+  every malformed email. Will revisit when real users register against prod.
+- No pytest tests yet. Phase 6 polish should add pytest coverage for auth,
+  CRUD, and trust-label rules.
+- CORS is wide open within configured origins; tighten in Phase 5/6.
+- Alembic env.py imports `from app.models import *` to register tables —
+  acceptable here, but if a model file fails to import, alembic breaks too.
+
+## Next Recommended Step
+Phase 2 — Core backend APIs (per spec §11):
+  - Profiles: GET/PATCH /api/users/me, GET /api/users/{id}, GET /api/agronomists
+  - Crops: GET /api/crops
+  - Trails: list / detail / create / join / list-posts / list-questions
+  - Posts: list / create / detail / patch / delete + comments
+  - Questions: list / create / detail
+  - Answers: create on question / mark-verified
+  - Verifications: POST /api/verifications, GET /api/verifications/me,
+    admin approve / reject
+  - Courses + lessons + enrollments
+  - Moderation flag: POST /api/moderation/flags, admin review
+  - Permission checks at the route layer (only ADMIN can approve verifications,
+    only ADMIN or VERIFIED AGRONOMIST can mark answer verified, etc.)
+
+
+# Phase 2 — Core Backend APIs
+
+## Completed
+40 API endpoints across 8 domains, all per spec §11. CORS + JWT-bearer wired
+on every router. Permission checks honour spec §16 trust rules.
+
+### Helpers
+- app/services/permissions.py — is_verified_agronomist, can_verify_answers
+- app/schemas/_pagination.py — generic Page[T] envelope + PageParams
+- app/core/risky_content.py — has_risky_content() over title+body, against the
+  10 risky keywords from spec §16 Rule 4
+
+### Endpoints (40 total)
+- Auth (carryover from Phase 1):
+    POST /api/auth/register, POST /api/auth/login, GET /api/auth/me
+
+- Users / Profiles / Agronomist directory:
+    GET   /api/users/me                  -> UserMeResponse (with is_verified_agronomist)
+    PATCH /api/users/me                  -> updates user + profile (auto-creates profile)
+    GET   /api/users/{user_id}           -> UserPublicResponse
+    GET   /api/agronomists?district=     -> Page[AgronomistDirectoryItem]
+                                           (only APPROVED verifications)
+
+- Verifications:
+    POST /api/verifications              -> agronomist-only; rejects if PENDING/APPROVED exists
+    GET  /api/verifications/me           -> latest record or 404
+
+- Crops:
+    GET /api/crops                       -> 11 seeded, en+ta names
+
+- Trails:
+    GET  /api/trails?district=&trail_type=&crop_id=
+    POST /api/trails                     -> creator auto-added as OWNER
+    GET  /api/trails/{trail_id}          -> with member_count, crop, creator
+    POST /api/trails/{trail_id}/join     -> idempotent
+    GET  /api/trails/{trail_id}/posts
+    GET  /api/trails/{trail_id}/questions
+
+- Posts / Comments:
+    GET    /api/posts?trail_id=&crop_id=&district=&content_type=&author_id=
+    POST   /api/posts                    -> trust_label auto-resolved
+    GET    /api/posts/{post_id}
+    PATCH  /api/posts/{post_id}          -> author or admin only
+    DELETE /api/posts/{post_id}          -> author or admin only, 204
+    GET    /api/posts/{post_id}/comments
+    POST   /api/posts/{post_id}/comments
+
+- Questions / Answers:
+    GET   /api/questions?trail_id=&crop_id=&district=&urgency=&status=&author_id=
+    POST  /api/questions
+    GET   /api/questions/{question_id}   -> with answers ordered (verified first)
+    POST  /api/questions/{question_id}/answers
+                                         -> is_expert_answer auto from author
+                                         -> question.status -> ANSWERED if was OPEN
+    POST  /api/answers/{answer_id}/mark-verified
+                                         -> ADMIN or VERIFIED AGRONOMIST only
+                                         -> question.status -> VERIFIED
+
+- Courses / Enrollments:
+    GET   /api/courses?language=&difficulty=&status=
+    POST  /api/courses                   -> ADMIN or VERIFIED AGRONOMIST only,
+                                            inline lessons accepted
+    GET   /api/courses/{course_id}       -> with lessons, ordered by order_index
+    POST  /api/courses/{course_id}/enroll
+                                         -> 409 if not PUBLISHED, idempotent
+    PATCH /api/enrollments/{enrollment_id}/progress
+                                         -> own enrollment only,
+                                            sets completed_at when 100%,
+                                            rejects monotonic regression
+
+- Moderation:
+    POST /api/moderation/flags           -> validates content_type/id refers
+                                            to a real Post/Question/Answer/Comment
+- Admin (all require ADMIN role):
+    GET  /api/admin/verifications        -> Page[VerificationResponse], PENDING only
+    POST /api/admin/verifications/{id}/approve
+    POST /api/admin/verifications/{id}/reject
+    GET  /api/admin/moderation/flags?status=
+    POST /api/admin/moderation/flags/{id}/resolve
+                                         -> rejects new_status=OPEN
+
+### Trust + safety logic implemented (spec §16)
+- Rule 1: Verified Agronomist badge — `is_verified_agronomist` checks for an
+  APPROVED AgronomistVerification row; surfaced on UserSummary and /me.
+- Rule 2: Anyone can answer; `is_expert_answer` is set on insert based on the
+  author's verification at creation time.
+- Rule 3: `mark-verified` enforces ADMIN or VERIFIED AGRONOMIST only.
+- Rule 4: Risky-keyword detection over (title+content) on every post create
+  and update. If risky -> trust_label = NEEDS_LOCAL_VALIDATION (overrides
+  EXPERT_INSIGHT). Otherwise EXPERT_INSIGHT for verified agronomists, else
+  COMMUNITY_EXPERIENCE.
+- Rule 5: No AI crop diagnosis — not implemented.
+- Rule 6: Anyone authenticated can flag any Post/Question/Answer/Comment.
+
+### Files Created/Updated
+- app/services/permissions.py
+- app/services/profile_service.py
+- app/services/verification_service.py
+- app/services/trail_service.py
+- app/services/post_service.py
+- app/services/qa_service.py
+- app/services/course_service.py
+- app/services/moderation_service.py
+- app/schemas/_pagination.py
+- app/schemas/user.py
+- app/schemas/verification.py
+- app/schemas/crop.py
+- app/schemas/trail.py
+- app/schemas/post.py
+- app/schemas/question.py
+- app/schemas/course.py
+- app/schemas/moderation.py
+- app/core/risky_content.py
+- app/core/enums.py (added FlagContentType)
+- app/routes/users.py
+- app/routes/verifications.py
+- app/routes/crops.py
+- app/routes/trails.py
+- app/routes/posts.py
+- app/routes/questions.py
+- app/routes/answers.py
+- app/routes/courses.py
+- app/routes/enrollments.py
+- app/routes/moderation.py
+- app/routes/admin.py
+- app/main.py (12 routers wired)
+
+## Verification
+End-to-end smoke tests against the running uvicorn:
+
+Auth + identity:
+- Login as admin / agronomist / student / farmer all return tokens
+- /api/users/me for agronomist -> is_verified_agronomist=True, district=Thanjavur
+- /api/users/me for student    -> is_verified_agronomist=False
+- /api/agronomists             -> 1 item (Dr. Meena Selvam)
+- /api/crops                   -> 11 items
+
+Trails:
+- list filtered by district=Madurai      -> 1 item (Madurai Millets Trail)
+- /api/trails/{thanjavur}                -> member_count=2, crop=Paddy
+- student joins, member_role=MEMBER; second join idempotent (still MEMBER)
+- /api/trails/{thanjavur}/posts          -> 1 (EXPERT_INSIGHT)
+- /api/trails/{thanjavur}/questions      -> 1 (VERIFIED, HIGH urgency)
+
+Posts:
+- agronomist post w/o risky    -> EXPERT_INSIGHT
+- student post                  -> COMMUNITY_EXPERIENCE
+- agronomist post w/ "pesticide"-> NEEDS_LOCAL_VALIDATION (override fires)
+- student delete agronomist post-> 403
+- agronomist delete own post    -> 204
+- comment by farmer             -> created with author summary
+
+Q&A:
+- farmer asks new question                        -> status OPEN
+- student answers                                 -> is_expert_answer=False
+- agronomist answers                              -> is_expert_answer=True
+- after answers, question status                  -> ANSWERED
+- student marks answer verified                   -> 403
+- admin marks answer verified                     -> is_verified=True, verified_by set
+- after admin verify, question status             -> VERIFIED
+
+Courses:
+- agronomist creates published course w/ 1 lesson  -> 201
+- farmer enrolls                                   -> progress=0
+- farmer PATCH progress=100                        -> completed_at set
+- student tries to create course                   -> 403
+
+Verifications + admin:
+- agronomist (already APPROVED) submits again      -> 409
+- farmer submits verification                      -> 403
+- new agronomist (Vinod) submits                   -> 201, status PENDING
+- farmer lists admin verifications                 -> 403
+- admin lists pending                              -> 1 item, BSc Agri, PENDING
+- admin approves                                   -> APPROVED, reviewed_by set
+- Vinod /me                                        -> is_verified_agronomist=True
+
+Moderation:
+- farmer flags a post                              -> created, status OPEN
+- admin lists OPEN flags                           -> 1 item
+- admin resolves                                   -> RESOLVED, reviewed_by set
+- admin re-resolves same flag                      -> 409
+
+Profile:
+- PATCH /api/users/me on user with no profile      -> creates profile
+- partial PATCH (only profile.bio)                 -> other fields preserved
+  (district, expertise_tags, crops_interested all retained)
+- new agronomist with profile.district=Madurai
+  -> /api/agronomists?district=Madurai picks them up
+
+## Known Issues / Deferred
+- No /api/agronomists?expertise_tag= filter yet; only district. Add when the
+  frontend needs it (Phase 4).
+- /api/trails detail does not list members (only count). Member listing
+  endpoint can be added when the trail page UI needs it.
+- No PATCH on Trail / Course / Question (immutable after creation in MVP).
+  Acceptable per spec §11 which doesn't list those endpoints.
+- Course lesson management is one-shot at course creation. No add/edit/remove
+  lesson endpoints; Phase 5 admin tooling can add them.
+- Pagination is offset-based. Fine for MVP scale; switch to keyset later if
+  needed.
+- No rate limiting; no idempotency keys on POSTs. Add at gateway in prod.
+- No tests yet. Pytest still pending (Phase 6).
+- Trust label resolution snapshot at create/update — if author's verification
+  changes later, existing post labels don't auto-recompute. Acceptable.
+
+## Next Recommended Step
+Phase 3 — Frontend foundation:
+  - AppShell, Navbar, Sidebar (shadcn/ui)
+  - Landing, login, register, onboarding pages
+  - Auth client + API client utilities (TanStack Query)
+  - i18n with next-intl (en/ta JSON message files)
+  - Language switcher
+  - Protected route handling (redirect unauth to /login)
+  - React Hook Form + Zod for form validation
+
+
+# Phase 3 — Frontend Foundation
+
+## Completed
+End-to-end auth UI with bilingual rendering, App Router + locale segments,
+TanStack Query + React Hook Form + Zod, and a small backend tweak so the
+auth endpoints match the rich /me shape the frontend expects.
+
+### Frontend
+- Added deps: next-intl, @tanstack/react-query, react-hook-form, zod,
+  @hookform/resolvers (kept caret ranges; pnpm install resolved cleanly)
+- Configured next-intl with `localePrefix: 'always'`, locales `[en, ta]`,
+  default `en`. Middleware redirects `/` -> `/en` and matches all non-asset
+  paths. Routing helpers (Link/useRouter/usePathname) re-exported from
+  `src/i18n/navigation.ts` for type-safe locale-aware navigation.
+- Restructured App Router: root `app/layout.tsx` is a passthrough, real
+  layout lives at `app/[locale]/layout.tsx` with NextIntlClientProvider,
+  setRequestLocale, generateStaticParams for both locales, and a Providers
+  client component (TanStack QueryClient + AuthProvider).
+- Auth client (`lib/auth-context.tsx`): localStorage-backed token, hydrates
+  on mount, login/register hit the API and prime the `["auth", "me"]` cache,
+  401 self-clears, logout removes token + cache. Exposes useAuth() hook with
+  user / hasToken / hydrated / isLoading.
+- API client (`lib/api.ts`): typed fetch wrapper with Bearer header injection,
+  ApiError class with status, generic apiFetch<T>().
+- Pages:
+    /[locale]                 -> landing (server component, broader copy:
+                                 "knowledge network for people pivoting
+                                 toward sustainable, nature-aligned ways…")
+    /[locale]/login           -> LoginForm (Zod-validated, redirects to
+                                 /home if profile complete else /onboarding)
+    /[locale]/register        -> RegisterForm (role list leads with
+                                 "Sustainable-living enthusiast", default
+                                 selection; covers all 7 non-admin roles)
+    /[locale]/onboarding      -> OnboardingForm (bio, district, city,
+                                 multi-select crops via /api/crops, free-form
+                                 expertise tags), gated by AuthGate
+    /[locale]/home            -> placeholder dashboard for logged-in users,
+                                 prompts onboarding if profile blank
+- Components: AppShell + Navbar + LanguageSwitcher + RoleBadge +
+  TrustLabelBadge + AuthGate + Field/Input/Textarea/Select/Button.
+- Tailwind palette continues from Phase 0 (primary green, earth brown,
+  accent gold, off-white background).
+- Verification UI is intentionally hidden per `project_verification_deferred.md`
+  - no "Request verification" prompt anywhere.
+- i18n messages cover app/nav/common/auth/roles/languages/onboarding/landing
+  /home/trustLabels/errors. Tamil translations are first-pass and will need
+  a native review pass in Phase 6.
+
+### Backend tweak (small)
+- /api/auth/register, /api/auth/login, /api/auth/me previously returned
+  the thin Phase 1 `UserResponse` (no `is_verified_agronomist`, no `profile`).
+  The frontend's auth context expects the rich `UserMeResponse` (consistent
+  with /api/users/me). Updated `routes/auth.py` to use
+  `profile_service.me_response(db, user)` for all three; `AuthResponse.user`
+  now references `UserMeResponse`. `UserResponse` schema removed (was
+  duplicate of UserMeResponse minus the two new fields).
+
+## Files Created/Updated
+Frontend:
+- apps/web/package.json (5 new deps)
+- apps/web/.env.local.example
+- apps/web/next.config.ts (next-intl plugin)
+- apps/web/messages/en.json
+- apps/web/messages/ta.json
+- apps/web/src/middleware.ts
+- apps/web/src/i18n/{routing,request,navigation}.ts
+- apps/web/src/lib/{api,auth-context,providers}.{ts,tsx}
+- apps/web/src/types/api.ts
+- apps/web/src/components/{AppShell,Navbar,LanguageSwitcher,RoleBadge,TrustLabelBadge,AuthGate,Field}.tsx
+- apps/web/src/features/auth/{login-form,register-form,onboarding-form}.tsx
+- apps/web/src/app/layout.tsx (passthrough)
+- apps/web/src/app/[locale]/layout.tsx
+- apps/web/src/app/[locale]/page.tsx (landing)
+- apps/web/src/app/[locale]/{login,register,onboarding,home}/page.tsx
+Removed:
+- apps/web/src/app/page.tsx (moved into [locale]/)
+
+Backend:
+- apps/api/app/schemas/auth.py (UserResponse removed; AuthResponse uses
+  UserMeResponse)
+- apps/api/app/routes/auth.py (all three endpoints now produce me_response)
+
+## Commands Run
+- pnpm install (added 16 packages)
+- rm -rf .next (clear stale type cache for moved page.tsx)
+- pnpm typecheck            -> 0 errors
+- pnpm dev (background)     -> running on :3002
+
+## Verification
+End-to-end smoke against the running dev server:
+- GET /                      -> 307 redirect to /en
+- GET /en                    -> 200, English landing renders all copy
+                                ("Elephant Trails", "வேழத் தாரை",
+                                 "sustainable, nature-aligned",
+                                 "Get started", "Decision support coming soon")
+- GET /ta                    -> 200, Tamil landing renders Tamil copy
+                                ("வேழத் தாரை", "இயற்கையோடு…",
+                                 "தொடங்கு", "உள்நுழை",
+                                 "முடிவெடுக்கும் துணை")
+- GET /en/login              -> 200
+- GET /en/register           -> 200
+- GET /en/onboarding         -> 200 (renders the auth gate; redirects to
+                                /en/login client-side without a token)
+- GET /en/home               -> 200 (same gate behaviour)
+- GET /ta/login              -> 200
+- POST /api/auth/login       -> now returns UserMeResponse with
+                                is_verified_agronomist=true and full profile
+                                for the seeded agronomist
+- pnpm typecheck             -> clean (0 errors after install)
+
+## Known Issues / Deferred
+- Tamil translations are first-pass machine-style. Native speaker review in
+  Phase 6 polish. Several role names still read awkwardly in Tamil.
+- AuthGate is client-only; on initial paint there's a flicker of "Loading…"
+  before the redirect to /login fires. Acceptable for MVP; Phase 6 polish
+  can add a Suspense skeleton.
+- Token in localStorage is XSS-readable. For production, rotate to HttpOnly
+  cookie + server-side session. Documented as a Phase 6 hardening.
+- Login form redirects based on `user.profile?.district` — a profile with
+  no district sends the user to /onboarding even if other fields are set.
+  Acceptable heuristic for MVP.
+- No password reset / email verification flows yet. Out of scope for MVP
+  per spec §21.
+- No toast notifications; errors render inline beneath form. Phase 6.
+- Verification flow hidden in UI but backend still active — admins can
+  still manage verifications via Swagger /docs if needed.
+- shadcn/ui not installed yet; using plain Tailwind primitives. Add in
+  Phase 4 when component variety grows (cards, dropdowns, modals).
+- No e2e or component tests; Playwright + Vitest land in Phase 6.
+
+## Next Recommended Step
+Phase 3.5 — Trade-off explorer module.
+**Blocked on user answers to the 5 design questions in
+`project_verifier_pipeline.md`:**
+  1. Which AI provider for the agent reviewer (Anthropic API direct vs
+     Vertex AI Claude vs other)? Per-submission cost ceiling?
+  2. What does the agent check (schema completeness only, +format,
+     +plausibility)?
+  3. Voting model — one-person-one-vote, threshold to publish, score
+     visible at all times?
+  4. Initial activity catalog — hand-curated ~20 TN-relevant activities
+     (paddy, millets, coconut, banana, beekeeping, dairy goats, native
+     chicken, tilapia, mushroom, terrace gardening, ...) drafted from
+     credible sources for user review, or empty start?
+  5. Edit conflicts — submit-as-suggestion (Wikipedia-ish) preferred?
+
+Once those land, Phase 3.5 builds:
+  - Activity, ActivityRegionProfile models
+  - ContentSubmission state machine
+  - Endorsement / Dislike entities
+  - AgentReview hook + provider integration
+  - Endpoints: POST/GET /api/activities, POST submission, vote, agent webhook
+  - Explorer UI (compare-by-attribute matrix, activity detail page)
+After Phase 3.5: Phase 4 builds the rest of the consumer frontend (feed,
+trails, posts, Q&A detail, courses) on top of the Phase 1–2 APIs.
+
+
+# Phase 3.5a — Trade-off Explorer Backend
+
+## Completed
+4 new tables, 13 new endpoints, citation enforcement at the API boundary,
+agent-review fields scaffolded for v2 but bypassed in v1.
+
+### New enums (app/core/enums.py)
+- ActivityDomain (AGRICULTURE, BEEKEEPING, CATTLE, HORTICULTURE, AQUACULTURE,
+  CRAFTS) — wedge is AGRICULTURE; other domains admitted for v2 expansion
+- ActivityStatus (PUBLISHED, ARCHIVED)
+- Difficulty (EASY, MODERATE, HARD)
+- MarketDemandBand (LOW, MEDIUM, HIGH)
+- AgentReviewStatus (BYPASSED, PENDING, APPROVED, REJECTED)
+- EntryPublishStatus (AUTHOR_DRAFT, PUBLISHED, HIDDEN)
+
+### New settings flag
+- ENABLE_AGENT_REVIEW: bool = False
+- When False (current): submissions go straight to PUBLISHED with
+  agent_review_status=BYPASSED.
+- When True (future): submissions enter AUTHOR_DRAFT + agent_review_status
+  PENDING, await agent + community sign-off before publication.
+- No migration needed when flipped — same schema.
+
+### New tables (alembic 997816225913_trade_off_explorer_tables_*)
+- activities                 -- taxonomy, admin/seed only
+    id, domain, name_en (unique), name_ta, description, status, timestamps
+- activity_entries           -- user-authored "post about activity X"
+    id, activity_id (FK RESTRICT), author_id (FK CASCADE),
+    district, title, summary, content,
+    capital_inr_min/max, time_to_revenue_months_min/max,
+    land_required_acres_min/max, difficulty,
+    market_demand_local/state/country/international,
+    sources JSONB (list of {title, url, accessed_at, notes}),
+    agent_review_status (default BYPASSED), agent_review_notes,
+    agent_reviewed_at, publish_status (default PUBLISHED), timestamps
+- entry_endorsements          -- toggle, UNIQUE(entry_id, user_id)
+- entry_comments              -- entry_id, author_id, content, created_at
+
+Migration: 4 creates, 4 mirrored drops in downgrade. PostGIS filter held.
+
+### Schema-level data quality enforcement (app/schemas/activity.py)
+- SourceCitation requires title, valid HttpUrl, accessed_at (date), optional
+  notes. Pydantic validates URL shape at parse time.
+- ActivityEntryBase model_validator enforces:
+    1. If ANY of capital_inr_min/max, time_to_revenue_months_min/max,
+       land_required_acres_min/max, market_demand_{local,state,country,
+       international} is set → sources list must be non-empty.
+    2. *_max >= *_min for the three quantitative ranges.
+- This is the only data-quality safeguard on entry submissions until the
+  agent reviewer is enabled. Documented inline.
+
+### Service (app/services/activity_service.py)
+- Activity (taxonomy): list/get/create/update with name_en uniqueness;
+  archived activities reject new entries.
+- Entry CRUD: create reads ENABLE_AGENT_REVIEW to decide initial state;
+  edits + delete restricted to author OR admin (per Q5 — author-only edit);
+  list/get filter to publish_status=PUBLISHED for non-author non-admin.
+- Endorsement toggle: idempotent on/off, reflected in endorsement_count
+  and per-caller my_endorsement boolean.
+- Comments: chronological list + create.
+- Compare aggregator: takes up to 8 activity ids, returns per-row
+  min(capital_min)/max(capital_max)/etc. across published entries; mode
+  for difficulty + market_demand_state. Includes a note explicitly stating
+  the numbers are envelope bounds, not authoritative single values
+  (data-quality framing).
+
+### New routes (13 endpoints, app/routes/activities.py + entries.py + admin.py)
+- GET    /api/activities                              filter by domain, status
+- GET    /api/activities/compare?ids=<csv>            up to 8
+- GET    /api/activities/{id}
+- GET    /api/activities/{id}/entries                 published only
+- POST   /api/activities/{id}/entries                 auth, citation-enforced
+- GET    /api/entries                                 cross-activity feed
+- GET    /api/entries/{id}                            sets my_endorsement
+- PATCH  /api/entries/{id}                            author or admin
+- DELETE /api/entries/{id}                            author or admin
+- POST   /api/entries/{id}/endorse                    toggle
+- GET    /api/entries/{id}/comments
+- POST   /api/entries/{id}/comments                   auth
+- POST   /api/admin/activities                        admin only
+- PATCH  /api/admin/activities/{id}                   admin only
+
+Optional-bearer dep used on read-only entry endpoints to compute
+my_endorsement when authenticated, but not require auth otherwise.
+
+### Files Created/Updated
+- apps/api/app/core/enums.py (6 new enums)
+- apps/api/app/core/config.py (ENABLE_AGENT_REVIEW)
+- apps/api/app/models/activity.py
+- apps/api/app/models/activity_entry.py (Activity Entry, Endorsement, Comment)
+- apps/api/app/models/__init__.py (4 new exports)
+- apps/api/alembic/versions/997816225913_*.py
+- apps/api/app/schemas/activity.py (SourceCitation, ActivityEntry*,
+  ActivityCompare* with model_validator on ranges + citations)
+- apps/api/app/services/activity_service.py
+- apps/api/app/routes/activities.py
+- apps/api/app/routes/entries.py
+- apps/api/app/routes/admin.py (added activity admin endpoints)
+- apps/api/app/main.py (wired 2 new routers)
+
+## Commands Run
+- alembic revision --autogenerate -m "trade-off explorer tables …"
+- alembic upgrade head    -> 997816225913 applied
+- curl smoke tests against http://localhost:8001
+
+## Verification (smoke)
+Authentication + permissions:
+- farmer creates activity (no admin)              -> 403
+- admin creates Paddy (en+ta)                     -> 201, entry_count 0
+- admin creates Beekeeping                        -> 201
+- duplicate name                                   -> 409
+
+Citation enforcement:
+- entry with capital but no sources               -> 422 (model_validator)
+- entry with capital AND sources                  -> 201, PUBLISHED + BYPASSED
+- range max < min                                  -> 422 (model_validator)
+
+Endorsement (toggle, idempotent):
+- farmer endorses                                 -> count 1
+- student endorses                                -> count 2
+- farmer toggles off                              -> count 1
+- get entry as farmer                             -> my_endorsement False
+- get entry as student                            -> my_endorsement True
+- get entry anonymously                           -> my_endorsement False
+
+Comments:
+- farmer comments                                 -> 201
+- list comments                                   -> 1
+
+Author-only edit (Q5 honoured):
+- student PATCHes agronomist entry                -> 403
+- agronomist (author) PATCHes own                 -> 200
+- admin PATCHes anyone's                          -> 200
+- student DELETE                                   -> 403
+
+Compare aggregator:
+- compare paddy + beekeeping                      -> paddy entries=1
+                                                     ₹40000-150000, demand=HIGH;
+                                                     beekeeping entries=0,
+                                                     all numbers None;
+                                                     "envelope bounds" note in body
+
+## Known Issues / Deferred
+- ENABLE_AGENT_REVIEW=True branch is plumbed but the agent itself isn't
+  implemented. When user wants to enable: write the agent driver, plug into
+  service.create_entry / update_entry, fill agent_review_notes/agent_reviewed_at
+  on review. Q1 (provider + budget) needs fresh user input at that point.
+- Entry edits don't bump entries back into agent review even if agent gets
+  enabled later. To do that cleanly when the time comes, add a "needs
+  re-review on substantive edit" check in service.update_entry behind
+  the same flag.
+- Activities have no soft-archive flow exposed on user side; admin can
+  PATCH status to ARCHIVED. Existing entries stay visible; new entries
+  are blocked (409).
+- No filter for entries by publish_status — non-PUBLISHED entries are
+  hidden from list views entirely. AUTHOR_DRAFT becomes meaningful only
+  when the agent gate is enabled.
+- Compare uses simple min/max + mode; no median, no IQR. Fine for MVP
+  with thin data; consider quantile-based aggregation when entries grow.
+- /api/activities/compare uses GET with comma-separated ids. URL length
+  limits cap this around ~8 ids in practice; a POST variant could be
+  added if needed.
+- Citation rule applies on entry create + edit. Existing imported
+  entries (e.g., from a future seed pass) skip the same Pydantic
+  validator path — seed code must populate sources directly.
+
+## Catalog drafts (Phase 3.5b prep) — BLOCKED
+Background research agent was launched to draft 15-20 TN-relevant activities
+with cited sources for user review BEFORE seeding. The agent stopped without
+writing any file because:
+  - WebSearch and WebFetch are denied in this Claude Code sandbox
+  - Project rule (feedback_data_quality.md): "never have an LLM generate
+    fact-claiming content"
+  - Without web access, the agent could not verify any URL or quantitative
+    claim, and refused to fabricate them.
+The agent's stance is correct — we should NOT ship a catalog with fabricated
+sources. Three unblock paths surfaced to user:
+  1. Grant WebSearch/WebFetch in Claude Code settings (scoped to TNAU,
+     ICAR, Agmarknet, NHB, NABARD, FAO, india.gov.in, tn.gov.in)
+  2. User provides local source material (PDFs, scrapes) to mine
+  3. Authorise a structure-only draft with [TO FETCH] placeholders to
+     fill in a follow-up pass with web access
+Awaiting user direction.
+
+## Next Recommended Step
+- Resolve catalog drafting (option 1, 2, or 3 above)
+- Once catalog approved + seeded, build Phase 3.5b — Explorer UI:
+    /[locale]/explore                  -- list activities, filter by domain
+    /[locale]/explore/[activityId]     -- detail + entries list + endorse
+    /[locale]/explore/[activityId]/entries/new  -- author form
+    /[locale]/explore/entry/[entryId]  -- entry detail + endorse + comments
+    /[locale]/explore/compare?ids=...  -- side-by-side view
+  Then Phase 4 — rest of consumer UI (feed, trails, posts, Q&A, courses).
+
+
+
+# Phase 3.6 — Google sign-in (augment)
+
+## Completed
+Google Identity Services ID-token flow added alongside (not replacing)
+email/password. Email/password kept for seeded dev users + as a fallback.
+Role selection moved from /register to /onboarding so first-time users
+land on a sensible default before being asked to self-classify.
+
+### Schema
+- users.password_hash         -> nullable (Google-only users have none)
+- users.google_sub            -> new, unique, indexed, nullable
+  (Google's stable subject claim; primary key for resolution)
+- Migration a1f2c5b8d401 (revises 997816225913), reversible.
+  Downgrade NOTE: if any row has password_hash IS NULL when downgrading,
+  the alter back to NOT NULL will fail; backfill or delete first.
+
+### Backend (apps/api)
+- New dep: google-auth>=2.35.0 (in pyproject.toml; install with `pip install -e .`)
+- New setting: GOOGLE_OAUTH_CLIENT_ID (empty by default → /api/auth/google
+  returns 503; email/password endpoints unaffected)
+- New module app/auth/google_oauth.py: verify_google_id_token() calls
+  google.oauth2.id_token.verify_oauth2_token, checks aud + email_verified,
+  returns a frozen GoogleClaims dataclass
+- New endpoint POST /api/auth/google
+    body: { credential, preferred_language }
+    Resolves user in this order:
+      1. existing user by google_sub  -> reuse
+      2. existing user by email       -> link (set google_sub)
+      3. new                          -> create with
+                                          role=SUSTAINABLE_LIVING_ENTHUSIAST,
+                                          password_hash=NULL
+    Returns the existing AuthResponse (access_token + UserMeResponse)
+- RegisterRequest.role default = SUSTAINABLE_LIVING_ENTHUSIAST (was required)
+- authenticate_user() handles password_hash IS NULL safely (returns 401)
+- UserMeUpdate gains optional `role`; profile_service.update_me applies it.
+  Self-service role change is allowed within the non-admin set; ADMIN
+  cannot be granted or revoked via this endpoint.
+
+### Frontend (apps/web)
+- New dep: @react-oauth/google ^0.12.1 (install with `pnpm install`)
+- New env: NEXT_PUBLIC_GOOGLE_CLIENT_ID (empty → button gracefully
+  shows "not configured" message; nothing else breaks)
+- providers.tsx wraps the tree in GoogleOAuthProvider only when client
+  ID is configured; otherwise falls back to the prior provider stack
+- New component GoogleSignInButton: renders <GoogleLogin> from
+  @react-oauth/google, sends credential to /api/auth/google, redirects
+  to /onboarding (new) or /home (existing profile)
+- auth-context: new loginWithGoogle(credential, language); register()'s
+  role param is now optional
+- Login + register pages: Google button + "or" divider above the
+  email/password form
+- Register form: role select removed; backend defaults new accounts
+- Onboarding form: role select added at the top, defaults to current
+  user's role (or ENTHUSIAST for fresh Google users); writes via PATCH
+  /api/users/me alongside profile fields
+- i18n: orDivider, googleNotConfigured, errorGoogleGeneric in en + ta
+
+### Files Created/Updated
+Backend:
+- apps/api/app/models/user.py
+- apps/api/app/core/config.py
+- apps/api/app/auth/google_oauth.py        (new)
+- apps/api/app/services/auth_service.py
+- apps/api/app/services/profile_service.py
+- apps/api/app/schemas/auth.py
+- apps/api/app/schemas/user.py
+- apps/api/app/routes/auth.py
+- apps/api/pyproject.toml                  (+google-auth)
+- apps/api/alembic/versions/a1f2c5b8d401_google_signin_user_columns.py  (new)
+
+Frontend:
+- apps/web/package.json                    (+@react-oauth/google)
+- apps/web/.env.local.example              (+NEXT_PUBLIC_GOOGLE_CLIENT_ID)
+- apps/web/src/lib/providers.tsx           (conditional GoogleOAuthProvider)
+- apps/web/src/lib/auth-context.tsx        (loginWithGoogle)
+- apps/web/src/components/GoogleSignInButton.tsx  (new)
+- apps/web/src/features/auth/register-form.tsx    (drop role select)
+- apps/web/src/features/auth/onboarding-form.tsx  (add role select)
+- apps/web/src/app/[locale]/login/page.tsx        (mount Google button)
+- apps/web/src/app/[locale]/register/page.tsx     (mount Google button)
+- apps/web/messages/{en,ta}.json
+
+Other:
+- .env.example (root)                      (+GOOGLE_OAUTH_CLIENT_ID, NEXT_PUBLIC_GOOGLE_CLIENT_ID)
+- docs/GOOGLE_OAUTH_SETUP.md               (new — GCP console steps)
+
+## Commands user must run (deps + migration not auto-run)
+- cd apps/api && source .venv/bin/activate && pip install -e .
+- cd apps/api && alembic upgrade head
+- cd apps/web && pnpm install
+- Create OAuth client per docs/GOOGLE_OAUTH_SETUP.md, copy ID into
+  /.env (GOOGLE_OAUTH_CLIENT_ID=...) and apps/web/.env.local
+  (NEXT_PUBLIC_GOOGLE_CLIENT_ID=...)
+- Restart `uvicorn app.main:app --reload --port 8001` and `pnpm dev`
+
+## Verification (to run after install + migrate + client ID)
+- POST /api/auth/google with no GOOGLE_OAUTH_CLIENT_ID set    -> 503
+- POST /api/auth/google with malformed credential             -> 401
+- POST /api/auth/google with a valid ID token, new email      -> new user,
+    role=SUSTAINABLE_LIVING_ENTHUSIAST, password_hash NULL, google_sub set
+- POST /api/auth/google with same google_sub again            -> reuses user
+- POST /api/auth/google for an existing password user's email -> links
+    (sets google_sub, leaves password_hash; user can log in either way)
+- POST /api/auth/login as seeded admin                        -> still 200
+- POST /api/auth/login for Google-only user                   -> 401
+- PATCH /api/users/me with role=FARMER                        -> 200
+- PATCH /api/users/me with role=ADMIN                         -> 403
+- Login page renders Google button + email form
+- Register page renders Google button + email form (no role select)
+- Onboarding form shows role select pre-filled with current role
+
+## Known Issues / Deferred
+- Google avatar (`picture` claim) not stored. If we later want to show
+  the user's photo, add User.avatar_url and set from claims.picture in
+  upsert_google_user. Trivial to add; out of scope here.
+- preferred_language for new Google users is taken from the current UI
+  locale at click time. Acceptable; user can change via /onboarding.
+- Account-linking by email is automatic (matching email → set google_sub).
+  Safe because we require email_verified=true from Google; if that check
+  is ever disabled, linking becomes a takeover vector. Don't.
+- @react-oauth/google requires the GIS script load on first paint of
+  /login and /register; minor flash where the button placeholder is
+  blank for ~300ms. Acceptable for MVP.
+- Token still lives in localStorage (XSS-readable). Phase 6 hardening
+  flagged in Phase 3 still applies; Google flow doesn't change that.
+- /api/auth/google has no rate limit. Add gateway throttle in prod.
+- No tests yet. Phase 6 should add at least:
+    - upsert_google_user(): new / by-sub / by-email-link / inactive
+    - role-change permission rule on PATCH /api/users/me
+    - 503 when client ID unset
+
+## Next Recommended Step
+Resume the catalog drafting unblock decision (Phase 3.5b prep), then
+build Phase 3.5b — Explorer UI on top of the Phase 3.5a backend.
+

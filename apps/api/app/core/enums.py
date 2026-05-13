@@ -1,0 +1,129 @@
+from enum import StrEnum
+
+
+class UserRole(StrEnum):
+    AGRONOMIST = "AGRONOMIST"
+    ASPIRING_AGRONOMIST = "ASPIRING_AGRONOMIST"
+    STUDENT = "STUDENT"
+    FARMER = "FARMER"
+    RESEARCHER = "RESEARCHER"
+    FPO_OR_NGO = "FPO_OR_NGO"
+    SUSTAINABLE_LIVING_ENTHUSIAST = "SUSTAINABLE_LIVING_ENTHUSIAST"
+    ADMIN = "ADMIN"
+
+
+class VerificationStatus(StrEnum):
+    PENDING = "PENDING"
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
+
+
+class TrailType(StrEnum):
+    DISTRICT_CROP = "DISTRICT_CROP"
+    CROP = "CROP"
+    SUSTAINABILITY = "SUSTAINABILITY"
+    LEARNING = "LEARNING"
+    RESEARCH = "RESEARCH"
+    TERRACE_GARDENING = "TERRACE_GARDENING"
+
+
+class TrailMemberRole(StrEnum):
+    MEMBER = "MEMBER"
+    MODERATOR = "MODERATOR"
+    OWNER = "OWNER"
+
+
+class PostContentType(StrEnum):
+    INSIGHT = "INSIGHT"
+    FIELD_NOTE = "FIELD_NOTE"
+    RESEARCH_SUMMARY = "RESEARCH_SUMMARY"
+    SUSTAINABILITY_IDEA = "SUSTAINABILITY_IDEA"
+    QUESTION_RELATED_NOTE = "QUESTION_RELATED_NOTE"
+    EVENT = "EVENT"
+
+
+class TrustLabel(StrEnum):
+    COMMUNITY_EXPERIENCE = "COMMUNITY_EXPERIENCE"
+    EXPERT_INSIGHT = "EXPERT_INSIGHT"
+    RESEARCH_BACKED = "RESEARCH_BACKED"
+    GOVERNMENT_SOURCE = "GOVERNMENT_SOURCE"
+    NEEDS_LOCAL_VALIDATION = "NEEDS_LOCAL_VALIDATION"
+    RISKY_UNVERIFIED_ADVICE = "RISKY_UNVERIFIED_ADVICE"
+
+
+class QuestionUrgency(StrEnum):
+    LOW = "LOW"
+    NORMAL = "NORMAL"
+    HIGH = "HIGH"
+    URGENT = "URGENT"
+
+
+class QuestionStatus(StrEnum):
+    OPEN = "OPEN"
+    ANSWERED = "ANSWERED"
+    VERIFIED = "VERIFIED"
+    CLOSED = "CLOSED"
+
+
+class CourseDifficulty(StrEnum):
+    BEGINNER = "BEGINNER"
+    INTERMEDIATE = "INTERMEDIATE"
+    ADVANCED = "ADVANCED"
+
+
+class CourseStatus(StrEnum):
+    DRAFT = "DRAFT"
+    PUBLISHED = "PUBLISHED"
+    ARCHIVED = "ARCHIVED"
+
+
+class ModerationStatus(StrEnum):
+    OPEN = "OPEN"
+    RESOLVED = "RESOLVED"
+    DISMISSED = "DISMISSED"
+
+
+class FlagContentType(StrEnum):
+    POST = "POST"
+    QUESTION = "QUESTION"
+    ANSWER = "ANSWER"
+    COMMENT = "COMMENT"
+
+
+class ActivityDomain(StrEnum):
+    AGRICULTURE = "AGRICULTURE"
+    BEEKEEPING = "BEEKEEPING"
+    CATTLE = "CATTLE"
+    HORTICULTURE = "HORTICULTURE"
+    AQUACULTURE = "AQUACULTURE"
+    CRAFTS = "CRAFTS"
+
+
+class ActivityStatus(StrEnum):
+    PUBLISHED = "PUBLISHED"
+    ARCHIVED = "ARCHIVED"
+
+
+class Difficulty(StrEnum):
+    EASY = "EASY"
+    MODERATE = "MODERATE"
+    HARD = "HARD"
+
+
+class MarketDemandBand(StrEnum):
+    LOW = "LOW"
+    MEDIUM = "MEDIUM"
+    HIGH = "HIGH"
+
+
+class AgentReviewStatus(StrEnum):
+    BYPASSED = "BYPASSED"
+    PENDING = "PENDING"
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
+
+
+class EntryPublishStatus(StrEnum):
+    AUTHOR_DRAFT = "AUTHOR_DRAFT"
+    PUBLISHED = "PUBLISHED"
+    HIDDEN = "HIDDEN"

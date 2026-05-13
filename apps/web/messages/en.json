@@ -1,0 +1,109 @@
+{
+  "app": {
+    "name": "Elephant Trails",
+    "nameTamil": "வேழத் தாரை",
+    "tagline": "A knowledge network for people pivoting toward sustainable, nature-aligned ways of living and working.",
+    "subtagline": "Tamil Nadu first, agriculture wedge — broader sustainable-living domains coming."
+  },
+  "nav": {
+    "home": "Home",
+    "feed": "Feed",
+    "trails": "Trails",
+    "questions": "Questions",
+    "learn": "Learn",
+    "agronomists": "Experts",
+    "logout": "Log out",
+    "login": "Log in",
+    "register": "Sign up"
+  },
+  "common": {
+    "loading": "Loading…",
+    "save": "Save",
+    "cancel": "Cancel",
+    "submit": "Submit",
+    "next": "Next",
+    "back": "Back",
+    "skip": "Skip for now",
+    "required": "Required"
+  },
+  "auth": {
+    "loginTitle": "Welcome back",
+    "loginSubtitle": "Log in to continue your trail.",
+    "registerTitle": "Join Elephant Trails",
+    "registerSubtitle": "Sign in with Google or use email — you'll pick a role during onboarding.",
+    "orDivider": "or",
+    "googleNotConfigured": "Google sign-in isn't configured on this environment yet.",
+    "errorGoogleGeneric": "Google sign-in failed. Please try again.",
+    "email": "Email",
+    "password": "Password",
+    "name": "Your name",
+    "role": "I am most like a…",
+    "language": "Preferred language",
+    "submitLogin": "Log in",
+    "submitRegister": "Create account",
+    "noAccount": "No account yet?",
+    "haveAccount": "Already have an account?",
+    "loggingIn": "Logging in…",
+    "creatingAccount": "Creating account…",
+    "errorInvalidCredentials": "Email or password is incorrect.",
+    "errorEmailExists": "An account with this email already exists.",
+    "errorGeneric": "Something went wrong. Please try again."
+  },
+  "roles": {
+    "SUSTAINABLE_LIVING_ENTHUSIAST": "Sustainable-living enthusiast (curious; want to learn)",
+    "ASPIRING_AGRONOMIST": "Aspiring agronomist (learning the trade)",
+    "STUDENT": "Agriculture student",
+    "FARMER": "Farmer",
+    "AGRONOMIST": "Agronomist (practising)",
+    "RESEARCHER": "Researcher",
+    "FPO_OR_NGO": "Farmer producer org / NGO"
+  },
+  "languages": {
+    "en": "English",
+    "ta": "தமிழ் (Tamil)"
+  },
+  "onboarding": {
+    "title": "Tell us a little about you",
+    "subtitle": "This helps us show you the right Trails, posts, and questions.",
+    "bioLabel": "A short bio (optional)",
+    "bioPlaceholder": "What you're working on, learning, or curious about…",
+    "districtLabel": "District",
+    "cityLabel": "City / town",
+    "interestsLabel": "Topics & crops you're interested in",
+    "interestsHint": "Pick any number — we'll surface trails and questions matching these.",
+    "expertiseLabel": "Skills / topics you can speak to (optional)",
+    "expertiseHint": "Comma-separated tags, e.g. paddy, soil_health, terrace_gardening",
+    "save": "Save profile",
+    "saving": "Saving…",
+    "skipForNow": "I'll do this later"
+  },
+  "landing": {
+    "ctaPrimary": "Get started",
+    "ctaSecondary": "Log in",
+    "valueProp1Title": "Connect with like-minded people",
+    "valueProp1Body": "Find others working on the same crops, the same district, the same kind of life.",
+    "valueProp2Title": "Learn from real practitioners",
+    "valueProp2Body": "Posts, courses, and verified answers — grounded in field experience, not generic advice.",
+    "valueProp3Title": "Decision support coming soon",
+    "valueProp3Body": "A trade-off explorer that compares activities by capital, difficulty, and market value — community-curated, never tarnished."
+  },
+  "home": {
+    "welcome": "Welcome, {name}",
+    "phasePlaceholder": "Your feed, trails, and questions land in Phase 4. For now, this is the app shell.",
+    "completeProfile": "Complete your profile",
+    "profileComplete": "Profile complete — district: {district}"
+  },
+  "trustLabels": {
+    "COMMUNITY_EXPERIENCE": "Community experience",
+    "EXPERT_INSIGHT": "Expert insight",
+    "RESEARCH_BACKED": "Research-backed",
+    "GOVERNMENT_SOURCE": "Government source",
+    "NEEDS_LOCAL_VALIDATION": "Needs local validation",
+    "RISKY_UNVERIFIED_ADVICE": "Risky / unverified"
+  },
+  "errors": {
+    "notFound": "We couldn't find that page.",
+    "unauthorized": "Please log in to continue.",
+    "network": "Couldn't reach the server. Is the API running on port 8001?"
+  }
+}
